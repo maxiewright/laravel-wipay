@@ -31,6 +31,8 @@ class FakeWipay extends LaravelWipay
 
     public function merchantCheckout(Model $owner, WipayCheckout $checkout): WipayCheckoutPending
     {
+        $checkout = $this->withMerchantOwnerMetadata($owner, $checkout);
+
         return new WipayCheckoutPending($checkout, $this->credentials(WipayCredentialMode::Merchant), app(WipayPayloadBuilder::class));
     }
 

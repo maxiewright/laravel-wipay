@@ -226,7 +226,7 @@ class LaravelWipay
         };
     }
 
-    private function withMerchantOwnerMetadata(Model $owner, WipayCheckout $checkout): WipayCheckout
+    protected function withMerchantOwnerMetadata(Model $owner, WipayCheckout $checkout): WipayCheckout
     {
         $data = $checkout->data;
 
