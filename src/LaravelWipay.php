@@ -58,6 +58,7 @@ class LaravelWipay
 
     public function merchantCheckout(Model $owner, WipayCheckout $checkout): WipayCheckoutPending
     {
+        $checkout = $this->withMerchantOwnerMetadata($owner, $checkout);
         $credentials = $this->merchantResolver->resolve($checkout, $owner);
 
         return new WipayCheckoutPending($checkout, $credentials, $this->payloadBuilder);
@@ -223,5 +224,35 @@ class LaravelWipay
             WipayResultStatus::Error->value => WipayResultStatus::Error,
             default => WipayResultStatus::Unknown,
         };
+    }
+
+    private function withMerchantOwnerMetadata(Model $owner, WipayCheckout $checkout): WipayCheckout
+    {
+        $data = $checkout->data;
+
+        if (is_string($data)) {
+            $decoded = json_decode($data, true);
+            $data = is_array($decoded) ? $decoded : ['value' => $data];
+        }
+
+        $data = is_array($data) ? $data : [];
+        $data['wipay_owner_type'] = $owner->getMorphClass();
+        $data['wipay_owner_id'] = $owner->getKey();
+
+        return new WipayCheckout(
+            orderId: $checkout->orderId,
+            total: $checkout->total,
+            responseUrl: $checkout->responseUrl,
+            customerName: $checkout->customerName,
+            customerPhone: $checkout->customerPhone,
+            customerEmail: $checkout->customerEmail,
+            data: $data,
+            countryCode: $checkout->countryCode,
+            currency: $checkout->currency,
+            feeStructure: $checkout->feeStructure,
+            origin: $checkout->origin,
+            avs: $checkout->avs,
+            cardType: $checkout->cardType,
+        );
     }
 }

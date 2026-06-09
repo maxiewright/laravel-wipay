@@ -162,3 +162,32 @@ it('builds merchant fields from merchant credentials', function (): void {
     expect($fields['account_number'])->toBe('9999999999')
         ->and($fields['order_id'])->toBe('MER-002');
 });
+
+it('adds merchant owner metadata to checkout data for webhook routing', function (): void {
+    $owner = checkoutOwner();
+
+    app(WipayMerchantCredentialRepository::class)->for($owner)->upsert([
+        'environment' => 'sandbox',
+        'country_code' => 'TT',
+        'currency' => 'TTD',
+        'account_number' => '9999999999',
+        'api_key' => 'merchant-key',
+        'enabled' => true,
+    ]);
+
+    $fields = Wipay::merchantCheckout(
+        $owner,
+        new WipayCheckout(
+            orderId: 'MER-WEB-001',
+            total: '25.00',
+            responseUrl: 'https://merchant.test/return',
+            data: ['invoice_id' => 123],
+        )
+    )->fields();
+
+    expect(json_decode($fields['data'], true))->toMatchArray([
+        'invoice_id' => 123,
+        'wipay_owner_type' => $owner->getMorphClass(),
+        'wipay_owner_id' => $owner->getKey(),
+    ]);
+});
