@@ -24,6 +24,8 @@ This design is based on:
 - `solo://proj/27/scratchpad/maxiewright-laravel--44`
 - TakeStock WiPay integration in `/Users/home/Herd/takestock`
 - Breezi WiPay integration in `/Users/home/Herd/breezi`
+- WiPay Odoo provider page: `https://apps.odoo.com/apps/modules/19.0/payment_mml_wipay`
+- WiPay developer API page and linked API PDF: `https://wipaycaribbean.com/developers/apis`
 
 ## Package Boundary
 
@@ -102,6 +104,8 @@ Fields:
 - `webhook_secret`, encrypted and nullable
 - `fee_structure`, such as `merchant_absorb`, `customer_pay`, or `split`
 - `origin`, nullable
+- `payment_link_url`, nullable
+- `scan_to_pay_url`, nullable
 - `enabled`, boolean
 - `last_verified_at`, nullable timestamp
 - `created_at`
@@ -128,6 +132,8 @@ Wipay::merchantCredentials()->for($owner)->upsert($data);
 
 The package does not render credential-management UI. Each app builds its own branded wrapper.
 
+The optional `payment_link_url` and `scan_to_pay_url` fields let an app store dashboard-created WiPay links for merchants who want to share WiPay payment links or QR/scan-to-pay links instead of starting a strict hosted credit-card checkout. These links are not verified payment events by themselves; consuming apps should treat them as shareable payment instructions and keep related orders pending until the app receives a verified card return/webhook or a manual finance confirmation.
+
 ## Configuration
 
 The publishable config file should include:
@@ -140,6 +146,8 @@ The publishable config file should include:
 - Platform `account_number`.
 - Platform `api_key`.
 - Platform `webhook_secret`.
+- Platform `payment_link_url`.
+- Platform `scan_to_pay_url`.
 - Per-country endpoint map.
 - Explicit `request_url` override.
 - Webhook route settings.
@@ -161,6 +169,8 @@ return [
         'account_number' => env('WIPAY_ACCOUNT_NUMBER'),
         'api_key' => env('WIPAY_API_KEY'),
         'webhook_secret' => env('WIPAY_WEBHOOK_SECRET'),
+        'payment_link_url' => env('WIPAY_PAYMENT_LINK_URL'),
+        'scan_to_pay_url' => env('WIPAY_SCAN_TO_PAY_URL'),
     ],
 
     'markets' => [
@@ -191,6 +201,8 @@ return [
 ```
 
 The country map is a convenience, not a hard-coded limit. Apps must be able to override request URLs and currencies as WiPay's Caribbean coverage changes.
+
+WiPay's public API PDF confirms payment request endpoints for BB, GY, JM, and TT and describes the new API as supporting BB, GY, JM, and TT with JMD, TTD, and USD. The Odoo provider page confirms a current third-party implementation for JM, TT, and BB with TTD, JMD, BBD, and USD. The package should ship verified defaults for BB/GY/JM/TT and remain configurable for any additional WiPay territory a merchant dashboard supports.
 
 ## DTOs
 
@@ -227,6 +239,8 @@ Phone should be treated as effectively required because existing WiPay plugin be
 - `accountNumber`
 - `apiKey`
 - `webhookSecret`
+- `paymentLinkUrl`
+- `scanToPayUrl`
 - `feeStructure`
 - `origin`
 
@@ -340,7 +354,7 @@ Verification checks:
 - Total hash candidates handle WiPay returning `3000` while the app expects or hashes `3000.00`.
 - `data` is decoded robustly, including cases where WiPay wraps JSON as a string.
 
-The package should make the hash total behavior configurable/testable because the WiPay documentation is ambiguous about whether the hash uses original or final customer-pay total. The default should support candidate totals as Breezi does.
+The response hash formula is confirmed for successful return verification: WiPay-compatible implementations verify `hash = md5(transaction_id . total . api_key)`, and WiPay's API documentation describes the API key as the private component used to recalculate the transaction MD5 signature. The package should still keep total normalization configurable/testable because fee structure and final-total formatting affect the `total` value used in the hash.
 
 The package should support per-channel secrets:
 
@@ -382,6 +396,26 @@ The always-200 behavior mirrors TakeStock's hardened webhook: invalid payloads s
 
 The webhook controller verifies the payload and dispatches verified/rejected events. It does not provision, mark orders paid, or write app-specific ledgers.
 
+## Payment Links and Scan-to-Pay Links
+
+WiPay dashboard-created payment links and scan-to-pay links should be supported as stored, shareable URLs for both credential modes:
+
+- Platform links live in `config/wipay.php` for app-owner billing workflows.
+- Merchant links live on `wipay_merchant_credentials` for merchant-owned payment workflows.
+
+The package should expose helpers such as:
+
+```php
+Wipay::platformLinks()->paymentLink();
+Wipay::platformLinks()->scanToPay();
+Wipay::merchantLinks($owner)->paymentLink();
+Wipay::merchantLinks($owner)->scanToPay();
+```
+
+These helpers only return configured links and availability state. They do not verify payment completion, because dashboard-created links are outside the hosted credit-card request/return flow. Apps using links should keep payments pending and rely on manual confirmation, future webhook support if WiPay provides it for links, or app-specific reconciliation.
+
+Merchant link helpers follow the same hard separation as merchant checkout: if a merchant has no enabled credential row or no stored link, the link is unavailable and the package must not fall back to platform links.
+
 ## Redaction
 
 The package provides a redaction helper for safe logging and audit payloads.
@@ -398,6 +432,8 @@ It strips secret-like keys recursively and case-insensitively, including:
 - `secret`
 - `webhook_secret`
 - `authorization`
+- `payment_link_url` when an app chooses to avoid storing public payment links in audit payloads
+- `scan_to_pay_url` when an app chooses to avoid storing public scan-to-pay links in audit payloads
 
 Apps can use this helper when storing raw WiPay return/webhook payloads in their own audit tables.
 
@@ -431,6 +467,9 @@ Package tests should cover:
 - Platform credential resolution.
 - Merchant credential resolution.
 - Missing or disabled merchant credentials never falling back to platform credentials.
+- Platform payment link and scan-to-pay URL helpers.
+- Merchant payment link and scan-to-pay URL helpers.
+- Missing merchant links never falling back to platform links.
 - One credential per owner/environment/country.
 - Checkout payload building.
 - Direct form field generation.
@@ -498,7 +537,7 @@ Breezi should keep these app-owned concerns:
 ## Open Questions
 
 - Confirm WiPay's production webhook hash shape. Current app code mirrors return hashing with a separate webhook secret, but this remains a WiPay-side detail to verify.
-- Confirm exact country/currency support for each Caribbean territory in active merchant dashboards.
 - Confirm whether WiPay exposes newer private APIs for payment links, QR, refunds, or status lookup. The v1 package assumes hosted payment request plus return/webhook verification only.
+- Confirm exact country/currency support beyond the publicly documented BB/GY/JM/TT markets in active merchant dashboards.
 
 These questions do not block v1 because the package will keep request URLs, markets, currencies, and hash behavior configurable.
