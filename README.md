@@ -18,8 +18,8 @@ composer require maxiewright/laravel-wipay
 Publish the config and migration, then migrate:
 
 ```bash
-php artisan vendor:publish --tag="laravel-wipay-config"
-php artisan vendor:publish --tag="laravel-wipay-migrations"
+php artisan vendor:publish --tag="wipay-config"
+php artisan vendor:publish --tag="wipay-migrations"
 php artisan migrate
 ```
 
