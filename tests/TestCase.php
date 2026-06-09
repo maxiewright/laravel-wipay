@@ -26,11 +26,21 @@ class TestCase extends Orchestra
 
     public function getEnvironmentSetUp($app)
     {
+        config()->set('app.key', 'base64:'.base64_encode(str_repeat('a', 32)));
         config()->set('database.default', 'testing');
         config()->set('database.connections.testing', [
             'driver' => 'sqlite',
             'database' => ':memory:',
             'prefix' => '',
         ]);
+    }
+
+    protected function defineDatabaseMigrationsAfterDatabaseRefreshed()
+    {
+        if (\Illuminate\Support\Facades\Schema::hasTable('wipay_merchant_credentials')) {
+            return;
+        }
+
+        (include __DIR__.'/../database/migrations/create_wipay_merchant_credentials_table.php.stub')->up();
     }
 }
