@@ -7,6 +7,8 @@ use JsonException;
 use Maxiewright\LaravelWipay\Data\WipayCheckout;
 use Maxiewright\LaravelWipay\Data\WipayCheckoutResponse;
 use Maxiewright\LaravelWipay\Data\WipayCredentials;
+use Maxiewright\LaravelWipay\LaravelWipay;
+use Maxiewright\LaravelWipay\Support\FakeWipay;
 use Maxiewright\LaravelWipay\Support\WipayPayloadBuilder;
 
 class WipayCheckoutPending
@@ -44,6 +46,18 @@ class WipayCheckoutPending
     public function create(): WipayCheckoutResponse
     {
         $fields = $this->fields();
+        $wipay = app(LaravelWipay::class);
+
+        if ($wipay instanceof FakeWipay) {
+            $wipay->recordCheckout($fields);
+
+            return new WipayCheckoutResponse(
+                action: $this->credentials->requestUrl,
+                fields: $fields,
+                url: $wipay->scriptedCheckoutUrl(),
+                raw: [],
+            );
+        }
 
         $response = Http::asForm()
             ->acceptJson()

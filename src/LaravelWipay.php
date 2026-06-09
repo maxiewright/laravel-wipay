@@ -4,6 +4,7 @@ namespace Maxiewright\LaravelWipay;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Facade;
 use Maxiewright\LaravelWipay\Checkout\WipayCheckoutPending;
 use Maxiewright\LaravelWipay\Credentials\MerchantCredentialResolver;
 use Maxiewright\LaravelWipay\Credentials\PlatformCredentialResolver;
@@ -15,6 +16,7 @@ use Maxiewright\LaravelWipay\Events\WipayPaymentRejected;
 use Maxiewright\LaravelWipay\Events\WipayPaymentVerified;
 use Maxiewright\LaravelWipay\Exceptions\WipayUnavailableException;
 use Maxiewright\LaravelWipay\Repositories\WipayMerchantCredentialRepository;
+use Maxiewright\LaravelWipay\Support\FakeWipay;
 use Maxiewright\LaravelWipay\Support\WipayDataDecoder;
 use Maxiewright\LaravelWipay\Support\WipayHashVerifier;
 use Maxiewright\LaravelWipay\Support\WipayLinks;
@@ -35,6 +37,16 @@ class LaravelWipay
     public function merchantCredentials(): WipayMerchantCredentialRepository
     {
         return $this->merchantCredentials;
+    }
+
+    public function fake(): FakeWipay
+    {
+        $fake = app(FakeWipay::class);
+
+        app()->instance(self::class, $fake);
+        Facade::clearResolvedInstance(self::class);
+
+        return $fake;
     }
 
     public function platformCheckout(WipayCheckout $checkout): WipayCheckoutPending
