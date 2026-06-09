@@ -36,6 +36,7 @@ it('always returns ok and dispatches verified webhook events', function (): void
     Event::fake();
     $this->withoutExceptionHandling();
     config()->set('wipay.webhook.enabled', true);
+    config()->set('wipay.platform.api_key', 'platform-key');
     config()->set('wipay.platform.webhook_secret', 'platform-webhook');
     loadWipayWebRoutes();
 
@@ -47,7 +48,7 @@ it('always returns ok and dispatches verified webhook events', function (): void
         'order_id' => 'WEB-OK',
         'total' => '49.00',
         'currency' => 'TTD',
-        'hash' => md5($transactionId.'49.00'.'platform-webhook'),
+        'hash' => md5($transactionId.'49.00'.'platform-key'),
     ])->assertOk();
 
     Event::assertDispatched(WipayWebhookVerified::class, fn (WipayWebhookVerified $event): bool => $event->result->ok());
@@ -58,6 +59,7 @@ it('always returns ok and dispatches rejected webhook events', function (): void
     Event::fake();
     $this->withoutExceptionHandling();
     config()->set('wipay.webhook.enabled', true);
+    config()->set('wipay.platform.api_key', 'platform-key');
     config()->set('wipay.platform.webhook_secret', 'platform-webhook');
     loadWipayWebRoutes();
 

@@ -164,7 +164,7 @@ it('uses merchant credentials only when verifying merchant returns', function ()
         ->and($fallbackAttempt->rejectionReason)->toBe('hash_mismatch');
 });
 
-it('uses webhook secrets for webhook verification', function (): void {
+it('uses api keys for webhook verification even when webhook secrets are configured', function (): void {
     $transactionId = 'SB-12-1-WEB-001-20260609120000';
 
     $result = Wipay::verifyWebhook([
@@ -173,11 +173,39 @@ it('uses webhook secrets for webhook verification', function (): void {
         'order_id' => 'WEB-001',
         'total' => '49.00',
         'currency' => 'TTD',
-        'hash' => md5($transactionId.'49.00'.'platform-webhook'),
+        'hash' => md5($transactionId.'49.00'.'platform-key'),
     ]);
 
     expect($result->ok())->toBeTrue()
         ->and($result->hashVerified)->toBeTrue();
+});
+
+it('uses merchant api keys for merchant webhook verification', function (): void {
+    $owner = verificationOwner();
+
+    app(WipayMerchantCredentialRepository::class)->for($owner)->upsert([
+        'environment' => 'sandbox',
+        'country_code' => 'TT',
+        'currency' => 'TTD',
+        'account_number' => '9999999999',
+        'api_key' => 'merchant-key',
+        'webhook_secret' => 'merchant-webhook',
+        'enabled' => true,
+    ]);
+
+    $transactionId = 'SB-12-1-MER-WEB-20260609120000';
+
+    $result = Wipay::verifyWebhook([
+        'status' => 'success',
+        'transaction_id' => $transactionId,
+        'order_id' => 'MER-WEB',
+        'total' => '25.00',
+        'currency' => 'TTD',
+        'hash' => md5($transactionId.'25.00'.'merchant-key'),
+    ], mode: 'merchant', owner: $owner);
+
+    expect($result->ok())->toBeTrue()
+        ->and($result->credentialMode)->toBe(WipayCredentialMode::Merchant);
 });
 
 it('decodes wrapped custom data and redacts secrets recursively', function (): void {

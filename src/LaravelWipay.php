@@ -145,8 +145,7 @@ class LaravelWipay
     {
         try {
             if ($mode === WipayCredentialMode::Platform) {
-                $key = $webhook ? 'webhook_secret' : 'api_key';
-                $secret = config("wipay.platform.{$key}");
+                $secret = config('wipay.platform.api_key');
 
                 return is_string($secret) && $secret !== '' ? $secret : null;
             }
@@ -156,7 +155,7 @@ class LaravelWipay
             return null;
         }
 
-        return $webhook ? $credentials->webhookSecret : $credentials->apiKey;
+        return $credentials->apiKey;
     }
 
     private function credentialMode(string $mode): WipayCredentialMode
