@@ -197,14 +197,6 @@ composer analyse
 composer format
 ```
 
-## TakeStock And Breezi Migration Notes
-
-TakeStock-style platform payments should move hard-coded account numbers, API keys, return URLs, and WiPay payment links into `config/wipay.php` and call `Wipay::platformCheckout()` from the registration or order flow. Store app-specific order state in your own tables and pass identifiers through the checkout `data` field.
-
-Breezi-style merchant payments should store each merchant's WiPay account with `Wipay::merchantCredentials()->for($merchant)->upsert()`. Use `Wipay::merchantCheckout($merchant, $checkout)` for hosted checkout and `Wipay::merchantLinks($merchant)` for "pay me" or scan-to-pay buttons. Merchant mode intentionally does not fall back to platform credentials, so onboarding can treat missing credentials as a setup problem.
-
-Both apps should replace inline MD5/hash checks with `verifyReturn()` or the package webhook route, then react to the verified result or emitted events from application code.
-
 ## License
 
 The MIT License (MIT). Please see [License File](LICENSE.md) for more information.
