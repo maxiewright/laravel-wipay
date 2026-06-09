@@ -5,7 +5,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
 use Maxiewright\LaravelWipay\Data\WipayCheckout;
-use Maxiewright\LaravelWipay\Exceptions\WipayRequestException;
 use Maxiewright\LaravelWipay\Exceptions\WipayUnavailableException;
 use Maxiewright\LaravelWipay\Facades\LaravelWipay as Wipay;
 use Maxiewright\LaravelWipay\Repositories\WipayMerchantCredentialRepository;
@@ -109,24 +108,30 @@ it('creates a hosted checkout URL with the Laravel HTTP client', function (): vo
         && $request->data()['total'] === '299.00');
 });
 
-it('throws a clear request exception when hosted checkout creation fails', function (): void {
+it('returns a null URL response when hosted checkout creation fails', function (): void {
     Http::fake([
         'https://tt.wipayfinancial.com/plugins/payments/request' => Http::response(['message' => 'Invalid total'], 422),
     ]);
 
-    expect(fn () => Wipay::platformCheckout(
+    $response = Wipay::platformCheckout(
         new WipayCheckout('BAD-001', '0.00', 'https://app.test/return')
-    )->create())->toThrow(WipayRequestException::class, 'WiPay checkout request failed');
+    )->create();
+
+    expect($response->url())->toBeNull()
+        ->and($response->raw)->toBe(['message' => 'Invalid total']);
 });
 
-it('throws a clear request exception when hosted checkout response has no URL', function (): void {
+it('returns a null URL response when hosted checkout response has no URL', function (): void {
     Http::fake([
         'https://tt.wipayfinancial.com/plugins/payments/request' => Http::response(['ok' => true]),
     ]);
 
-    expect(fn () => Wipay::platformCheckout(
+    $response = Wipay::platformCheckout(
         new WipayCheckout('MISS-001', '10.00', 'https://app.test/return')
-    )->create())->toThrow(WipayRequestException::class, 'WiPay checkout response did not include a hosted URL');
+    )->create();
+
+    expect($response->url())->toBeNull()
+        ->and($response->raw)->toBe(['ok' => true]);
 });
 
 it('throws unavailable when merchant checkout has no enabled credentials', function (): void {
@@ -156,4 +161,3 @@ it('builds merchant fields from merchant credentials', function (): void {
     expect($fields['account_number'])->toBe('9999999999')
         ->and($fields['order_id'])->toBe('MER-002');
 });
-
