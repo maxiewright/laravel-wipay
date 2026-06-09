@@ -1,5 +1,6 @@
 <?php
 
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Schema;
@@ -18,9 +19,9 @@ beforeEach(function (): void {
     });
 });
 
-function resolverOwner(): \Illuminate\Database\Eloquent\Model
+function resolverOwner(): Model
 {
-    $owner = new class extends \Illuminate\Database\Eloquent\Model
+    $owner = new class extends Model
     {
         protected $table = 'shops';
 

@@ -1,5 +1,6 @@
 <?php
 
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -22,9 +23,9 @@ beforeEach(function (): void {
     });
 });
 
-function checkoutOwner(): \Illuminate\Database\Eloquent\Model
+function checkoutOwner(): Model
 {
-    $owner = new class extends \Illuminate\Database\Eloquent\Model
+    $owner = new class extends Model
     {
         protected $table = 'shops';
 

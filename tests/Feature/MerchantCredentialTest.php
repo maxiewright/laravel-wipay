@@ -1,5 +1,6 @@
 <?php
 
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -18,7 +19,7 @@ beforeEach(function (): void {
 });
 
 it('stores merchant api keys encrypted and resolves availability', function (): void {
-    $owner = new class extends \Illuminate\Database\Eloquent\Model
+    $owner = new class extends Model
     {
         protected $table = 'shops';
 
@@ -50,7 +51,7 @@ it('stores merchant api keys encrypted and resolves availability', function (): 
 });
 
 it('keeps one credential per owner environment and country', function (): void {
-    $owner = new class extends \Illuminate\Database\Eloquent\Model
+    $owner = new class extends Model
     {
         protected $table = 'shops';
 
@@ -86,7 +87,7 @@ it('keeps one credential per owner environment and country', function (): void {
 it('checks availability for the configured country by default', function (): void {
     config()->set('wipay.country_code', 'TT');
 
-    $owner = new class extends \Illuminate\Database\Eloquent\Model
+    $owner = new class extends Model
     {
         protected $table = 'shops';
 

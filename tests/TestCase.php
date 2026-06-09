@@ -3,8 +3,9 @@
 namespace Maxiewright\LaravelWipay\Tests;
 
 use Illuminate\Database\Eloquent\Factories\Factory;
-use Orchestra\Testbench\TestCase as Orchestra;
+use Illuminate\Support\Facades\Schema;
 use Maxiewright\LaravelWipay\LaravelWipayServiceProvider;
+use Orchestra\Testbench\TestCase as Orchestra;
 
 class TestCase extends Orchestra
 {
@@ -37,7 +38,7 @@ class TestCase extends Orchestra
 
     protected function defineDatabaseMigrationsAfterDatabaseRefreshed()
     {
-        if (\Illuminate\Support\Facades\Schema::hasTable('wipay_merchant_credentials')) {
+        if (Schema::hasTable('wipay_merchant_credentials')) {
             return;
         }
 
