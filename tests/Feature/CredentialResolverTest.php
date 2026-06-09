@@ -79,3 +79,22 @@ it('does not fall back to platform credentials or links for missing merchant cre
 
     expect(Wipay::merchantLinks($owner)->paymentLink())->toBeNull();
 });
+
+it('does not use another merchant country when checkout country is omitted', function (): void {
+    config()->set('wipay.country_code', 'TT');
+    $owner = resolverOwner();
+
+    app(WipayMerchantCredentialRepository::class)->for($owner)->upsert([
+        'environment' => 'sandbox',
+        'country_code' => 'GY',
+        'currency' => 'GYD',
+        'account_number' => '8888888888',
+        'api_key' => 'merchant-key',
+        'enabled' => true,
+    ]);
+
+    $checkout = new WipayCheckout('MER-003', '25.00', 'https://merchant.test/return');
+
+    expect(fn () => Wipay::merchantCheckout($owner, $checkout)->fields())
+        ->toThrow(WipayUnavailableException::class);
+});

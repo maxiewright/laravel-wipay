@@ -16,7 +16,7 @@ class LaravelWipayServiceProvider extends PackageServiceProvider
         $package
             ->name('laravel-wipay')
             ->hasConfigFile()
-            ->hasMigration('create_wipay_merchant_credentials')
+            ->hasMigration('create_wipay_merchant_credentials_table')
             ->hasRoute('web');
     }
 

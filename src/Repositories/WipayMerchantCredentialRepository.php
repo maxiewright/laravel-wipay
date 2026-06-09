@@ -18,7 +18,11 @@ class WipayMerchantCredentialRepository
 
     public function availableFor(Model $owner, ?string $environment = null, ?string $countryCode = null): bool
     {
-        return $this->queryFor($owner, $environment, $countryCode)
+        return $this->queryFor(
+            $owner,
+            $this->environment($environment),
+            $this->countryCode($countryCode),
+        )
             ->where('enabled', true)
             ->exists();
     }
@@ -27,7 +31,11 @@ class WipayMerchantCredentialRepository
     {
         $this->assertOwner();
 
-        return $this->queryFor($this->owner, $environment, $countryCode)
+        return $this->queryFor(
+            $this->owner,
+            $this->environment($environment),
+            $this->countryCode($countryCode),
+        )
             ->where('enabled', true)
             ->latest('updated_at')
             ->first();
@@ -40,8 +48,8 @@ class WipayMerchantCredentialRepository
     {
         $this->assertOwner();
 
-        $environment = (string) ($attributes['environment'] ?? config('wipay.environment', 'sandbox'));
-        $countryCode = strtoupper((string) ($attributes['country_code'] ?? config('wipay.country_code', 'TT')));
+        $environment = $this->environment($attributes['environment'] ?? null);
+        $countryCode = $this->countryCode($attributes['country_code'] ?? null);
 
         WipayMerchantCredential::query()->updateOrCreate([
             'owner_type' => $this->owner->getMorphClass(),
@@ -97,5 +105,15 @@ class WipayMerchantCredentialRepository
         if (! $this->owner instanceof Model || ! $this->owner->exists) {
             throw new LogicException('A persisted merchant owner is required.');
         }
+    }
+
+    private function environment(?string $environment = null): string
+    {
+        return (string) ($environment ?: config('wipay.environment', 'sandbox'));
+    }
+
+    private function countryCode(?string $countryCode = null): string
+    {
+        return strtoupper((string) ($countryCode ?: config('wipay.country_code', 'TT')));
     }
 }
