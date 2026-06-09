@@ -82,6 +82,36 @@ it('verifies integer total when hash used decimal candidate', function (): void 
         ->and($result->hashVerified)->toBeTrue();
 });
 
+it('verifies hash-valid payloads without optional order and currency fields', function (): void {
+    $transactionId = 'SB-12-1-MIN-001-20260609120000';
+
+    $result = Wipay::verifyReturn([
+        'status' => 'success',
+        'transaction_id' => $transactionId,
+        'total' => '10.00',
+        'hash' => md5($transactionId.'10.00'.'platform-key'),
+    ]);
+
+    expect($result->ok())->toBeTrue()
+        ->and($result->orderId)->toBeNull()
+        ->and($result->currency)->toBeNull();
+});
+
+it('rejects missing order or currency only when an expected value requires it', function (): void {
+    $transactionId = 'SB-12-1-MIN-002-20260609120000';
+    $payload = [
+        'status' => 'success',
+        'transaction_id' => $transactionId,
+        'total' => '10.00',
+        'hash' => md5($transactionId.'10.00'.'platform-key'),
+    ];
+
+    expect(Wipay::verifyReturn($payload, expected: ['order_id' => 'MIN-002'])->rejectionReason)
+        ->toBe('order_mismatch')
+        ->and(Wipay::verifyReturn($payload, expected: ['currency' => 'TTD'])->rejectionReason)
+        ->toBe('currency_mismatch');
+});
+
 it('returns explicit rejection reasons without throwing for bad return payloads', function (array $payload, array $expected, string $reason): void {
     $result = Wipay::verifyReturn($payload, expected: $expected);
 

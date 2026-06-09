@@ -105,7 +105,7 @@ class LaravelWipay
             return $this->result($payload, $credentialMode, false, 'missing_secret');
         }
 
-        foreach (['status', 'transaction_id', 'order_id', 'total', 'currency', 'hash'] as $field) {
+        foreach (['status', 'transaction_id', 'total', 'hash'] as $field) {
             if (! isset($payload[$field]) || trim((string) $payload[$field]) === '') {
                 return $this->result($payload, $credentialMode, false, 'missing_required_field');
             }
@@ -115,7 +115,7 @@ class LaravelWipay
             return $this->result($payload, $credentialMode, false, 'status_not_success');
         }
 
-        if (isset($expected['order_id']) && (string) $payload['order_id'] !== (string) $expected['order_id']) {
+        if (isset($expected['order_id']) && (string) ($payload['order_id'] ?? '') !== (string) $expected['order_id']) {
             return $this->result($payload, $credentialMode, false, 'order_mismatch');
         }
 
@@ -123,7 +123,7 @@ class LaravelWipay
             return $this->result($payload, $credentialMode, false, 'amount_mismatch');
         }
 
-        if (isset($expected['currency']) && strtoupper((string) $payload['currency']) !== strtoupper((string) $expected['currency'])) {
+        if (isset($expected['currency']) && strtoupper((string) ($payload['currency'] ?? '')) !== strtoupper((string) $expected['currency'])) {
             return $this->result($payload, $credentialMode, false, 'currency_mismatch');
         }
 
