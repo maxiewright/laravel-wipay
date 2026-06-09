@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Schema;
 use Maxiewright\LaravelWipay\Events\WipayWebhookRejected;
 use Maxiewright\LaravelWipay\Events\WipayWebhookVerified;
 use Maxiewright\LaravelWipay\Facades\LaravelWipay as Wipay;
+use Maxiewright\LaravelWipay\Tests\Fixtures\WebhookUnsafeOwner;
 
 uses(RefreshDatabase::class);
 
@@ -137,4 +138,27 @@ it('verifies merchant webhook events from owner metadata in data', function (): 
     Event::assertDispatched(WipayWebhookVerified::class, fn (WipayWebhookVerified $event): bool => $event->result->ok()
         && $event->result->credentialMode->value === 'merchant');
     Event::assertNotDispatched(WipayWebhookRejected::class);
+});
+
+it('does not query arbitrary owner classes from webhook data', function (): void {
+    Event::fake();
+    $this->withoutExceptionHandling();
+    config()->set('wipay.webhook.enabled', true);
+    config()->set('wipay.platform.api_key', 'platform-key');
+    loadWipayWebRoutes();
+
+    $this->post('/wipay/webhook', [
+        'status' => 'success',
+        'transaction_id' => 'SB-12-1-UNSAFE-20260609120000',
+        'order_id' => 'UNSAFE-WEBHOOK',
+        'total' => '75.00',
+        'currency' => 'TTD',
+        'data' => json_encode([
+            'wipay_owner_type' => WebhookUnsafeOwner::class,
+            'wipay_owner_id' => 1,
+        ], JSON_THROW_ON_ERROR),
+        'hash' => md5('wrong'),
+    ])->assertOk();
+
+    Event::assertDispatched(WipayWebhookRejected::class);
 });

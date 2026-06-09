@@ -3,11 +3,11 @@
 namespace Maxiewright\LaravelWipay\Http\Controllers;
 
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Request;
 use Maxiewright\LaravelWipay\Events\WipayWebhookRejected;
 use Maxiewright\LaravelWipay\Events\WipayWebhookVerified;
 use Maxiewright\LaravelWipay\LaravelWipay;
+use Maxiewright\LaravelWipay\Models\WipayMerchantCredential;
 use Maxiewright\LaravelWipay\Support\WipayDataDecoder;
 
 class WipayWebhookController
@@ -36,12 +36,18 @@ class WipayWebhookController
             return null;
         }
 
-        $ownerClass = Relation::getMorphedModel($ownerType) ?? $ownerType;
+        $credential = WipayMerchantCredential::query()
+            ->where('owner_type', $ownerType)
+            ->where('owner_id', $ownerId)
+            ->where('environment', config('wipay.environment', 'sandbox'))
+            ->where('enabled', true)
+            ->latest('updated_at')
+            ->first();
 
-        if (! class_exists($ownerClass) || ! is_subclass_of($ownerClass, Model::class)) {
+        if (! $credential instanceof WipayMerchantCredential) {
             return null;
         }
 
-        return $ownerClass::query()->find($ownerId);
+        return $credential->owner;
     }
 }
