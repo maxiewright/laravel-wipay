@@ -116,11 +116,11 @@ it('throws and logs when hosted checkout HTTP request fails', function (): void 
         'https://tt.wipayfinancial.com/plugins/payments/request' => Http::response(['message' => 'Invalid total'], 422),
     ]);
 
-    Log::shouldReceive('warning')->once();
+    \Illuminate\Support\Facades\Log::shouldReceive('warning')->once();
 
     expect(fn () => Wipay::platformCheckout(
         new WipayCheckout('BAD-001', '0.00', 'https://app.test/return')
-    )->create())->toThrow(WipayCheckoutFailedException::class);
+    )->create())->toThrow(Maxiewright\LaravelWipay\Exceptions\WipayCheckoutFailedException::class);
 });
 
 it('returns a null URL response when hosted checkout response has no URL', function (): void {

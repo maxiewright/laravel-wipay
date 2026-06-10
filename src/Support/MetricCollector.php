@@ -27,14 +27,17 @@ class MetricCollector
         }
 
         // default lightweight implementation using cache as a counter
-        $key = 'wipay.metric.'.$name;
+        $key = "wipay.metric." . $name;
+
+        // use array cache store by default to avoid requiring additional setup
+        $store = config('wipay.metrics.cache_store', 'array');
 
         // ensure key exists
-        if (! Cache::has($key)) {
-            Cache::put($key, 0, now()->addDay());
+        if (! Cache::store($store)->has($key)) {
+            Cache::store($store)->put($key, 0, now()->addDay());
         }
 
-        Cache::increment($key);
+        Cache::store($store)->increment($key);
 
         // also dispatch an event for optional listeners
         Event::dispatch('wipay.metric.incremented', [$name]);

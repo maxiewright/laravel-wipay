@@ -16,11 +16,23 @@ use Maxiewright\LaravelWipay\Models\WipayWebhookEvent;
 use Maxiewright\LaravelWipay\Support\MetricCollector;
 use Maxiewright\LaravelWipay\Support\WipayDataDecoder;
 use Maxiewright\LaravelWipay\Support\WipayRedactor;
+use Maxiewright\LaravelWipay\Support\MetricCollector;
+use Illuminate\Support\Facades\Log;
 
 class WipayWebhookController
 {
     public function __invoke(Request $request, LaravelWipay $wipay, WipayDataDecoder $dataDecoder)
     {
+        // log incoming webhook at debug level with redacted payload
+        try {
+            $payload = $request->all();
+            $redacted = WipayRedactor::redact(is_array($payload) ? $payload : []);
+            Log::debug('Received Wipay webhook', ['payload' => $redacted]);
+        } catch (\Throwable $e) {
+            // swallow logging errors
+            Log::debug('Failed to redact webhook payload');
+        }
+
         $owner = $this->merchantOwner($request, $dataDecoder);
         $result = $owner instanceof Model
             ? $wipay->verifyWebhook($request, mode: 'merchant', owner: $owner)
@@ -30,19 +42,21 @@ class WipayWebhookController
             MetricCollector::increment('wipay.webhook.verified');
 
             // If migrations not published / table missing, fall back to original behaviour.
-            if (! Schema::hasTable('wipay_webhook_events')) {
+            if (! \Illuminate\Support\Facades\Schema::hasTable('wipay_webhook_events')) {
                 // fallback idempotency using cache when migrations not published
                 $cacheKey = 'wipay.webhook.processed:'.($result->credentialMode->value ?? 'unknown').':'.($owner instanceof Model ? $owner->getMorphClass() : 'none').':'.($owner instanceof Model ? $owner->getKey() : 'none').':'.($result->transactionId ?? 'none');
 
-                if (Cache::has($cacheKey)) {
-                    event(new WipayWebhookDuplicate($result));
+                $store = config('wipay.metrics.cache_store', 'array');
+
+                if (\Illuminate\Support\Facades\Cache::store($store)->has($cacheKey)) {
+                    event(new \Maxiewright\LaravelWipay\Events\WipayWebhookDuplicate($result));
                     Log::info('Duplicate wipay webhook (cache)', ['transaction_id' => $result->transactionId]);
 
                     return response('', 200);
                 }
 
                 // mark as processed for a short window
-                Cache::put($cacheKey, true, now()->addMinutes(10));
+                \Illuminate\Support\Facades\Cache::store($store)->put($cacheKey, true, now()->addMinutes(10));
 
                 event(new WipayWebhookVerified($result));
 
@@ -50,7 +64,7 @@ class WipayWebhookController
             }
 
             // Idempotency / replay protection: check for existing processed event for this owner + transaction
-            $query = WipayWebhookEvent::query()
+            $query = \Maxiewright\LaravelWipay\Models\WipayWebhookEvent::query()
                 ->where('transaction_id', $result->transactionId)
                 ->where('credential_mode', $result->credentialMode->value);
 
@@ -64,14 +78,14 @@ class WipayWebhookController
 
             if ($existing && $existing->processed_at !== null) {
                 // Duplicate/replay detected
-                event(new WipayWebhookDuplicate($result));
+                event(new \Maxiewright\LaravelWipay\Events\WipayWebhookDuplicate($result));
                 Log::info('Duplicate wipay webhook', ['transaction_id' => $result->transactionId]);
 
                 return response('', 200);
             }
 
             // Persist record and mark processed
-            WipayWebhookEvent::create([
+            \Maxiewright\LaravelWipay\Models\WipayWebhookEvent::create([
                 'transaction_id' => $result->transactionId,
                 'order_id' => $result->orderId,
                 'credential_mode' => $result->credentialMode->value,
