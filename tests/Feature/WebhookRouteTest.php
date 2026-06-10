@@ -4,8 +4,10 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
+use Maxiewright\LaravelWipay\Events\WipayWebhookDuplicate;
 use Maxiewright\LaravelWipay\Events\WipayWebhookRejected;
 use Maxiewright\LaravelWipay\Events\WipayWebhookVerified;
 use Maxiewright\LaravelWipay\Facades\LaravelWipay as Wipay;
@@ -90,7 +92,6 @@ it('always returns ok and dispatches rejected webhook events', function (): void
     config()->set('wipay.platform.api_key', 'platform-key');
     config()->set('wipay.platform.webhook_secret', 'platform-webhook');
     loadWipayWebRoutes();
-
 
     $this->post('/wipay/webhook', [
         'status' => 'success',
@@ -192,7 +193,7 @@ it('is idempotent and suppresses duplicate verified events', function (): void {
     $transactionId = 'SB-12-1-WEB-DUPE-20260609120000';
 
     // Expect two debug logs (one per request) and one info log for the duplicate
-    \Illuminate\Support\Facades\Log::shouldReceive('info')->once();
+    Log::shouldReceive('info')->once();
 
     $payload = [
         'status' => 'success',
@@ -210,5 +211,5 @@ it('is idempotent and suppresses duplicate verified events', function (): void {
 
     // Only one verified event should be dispatched; the second request should emit a duplicate event
     Event::assertDispatched(WipayWebhookVerified::class, 1);
-    Event::assertDispatched(\Maxiewright\LaravelWipay\Events\WipayWebhookDuplicate::class, 1);
+    Event::assertDispatched(WipayWebhookDuplicate::class, 1);
 });
