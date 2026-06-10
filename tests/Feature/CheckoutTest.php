@@ -4,8 +4,10 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Maxiewright\LaravelWipay\Data\WipayCheckout;
+use Maxiewright\LaravelWipay\Exceptions\WipayCheckoutFailedException;
 use Maxiewright\LaravelWipay\Exceptions\WipayUnavailableException;
 use Maxiewright\LaravelWipay\Facades\LaravelWipay as Wipay;
 use Maxiewright\LaravelWipay\Repositories\WipayMerchantCredentialRepository;
@@ -109,17 +111,16 @@ it('creates a hosted checkout URL with the Laravel HTTP client', function (): vo
         && $request->data()['total'] === '299.00');
 });
 
-it('returns a null URL response when hosted checkout creation fails', function (): void {
+it('throws and logs when hosted checkout HTTP request fails', function (): void {
     Http::fake([
         'https://tt.wipayfinancial.com/plugins/payments/request' => Http::response(['message' => 'Invalid total'], 422),
     ]);
 
-    $response = Wipay::platformCheckout(
-        new WipayCheckout('BAD-001', '0.00', 'https://app.test/return')
-    )->create();
+    Log::shouldReceive('warning')->once();
 
-    expect($response->url())->toBeNull()
-        ->and($response->raw)->toBe(['message' => 'Invalid total']);
+    expect(fn () => Wipay::platformCheckout(
+        new WipayCheckout('BAD-001', '0.00', 'https://app.test/return')
+    )->create())->toThrow(WipayCheckoutFailedException::class);
 });
 
 it('returns a null URL response when hosted checkout response has no URL', function (): void {
