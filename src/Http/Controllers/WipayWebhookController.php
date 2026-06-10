@@ -40,7 +40,9 @@ class WipayWebhookController
                 // fallback idempotency using cache when migrations not published
                 $cacheKey = 'wipay.webhook.processed:'.($result->credentialMode->value ?? 'unknown').':'.($owner instanceof Model ? $owner->getMorphClass() : 'none').':'.($owner instanceof Model ? $owner->getKey() : 'none').':'.($result->transactionId ?? 'none');
 
-                if (\Illuminate\Support\Facades\Cache::has($cacheKey)) {
+                $store = config('wipay.metrics.cache_store', 'array');
+
+                if (\Illuminate\Support\Facades\Cache::store($store)->has($cacheKey)) {
                     event(new \Maxiewright\LaravelWipay\Events\WipayWebhookDuplicate($result));
                     Log::info('Duplicate wipay webhook (cache)', ['transaction_id' => $result->transactionId]);
 
@@ -48,7 +50,7 @@ class WipayWebhookController
                 }
 
                 // mark as processed for a short window
-                \Illuminate\Support\Facades\Cache::put($cacheKey, true, now()->addMinutes(10));
+                \Illuminate\Support\Facades\Cache::store($store)->put($cacheKey, true, now()->addMinutes(10));
 
                 event(new WipayWebhookVerified($result));
 

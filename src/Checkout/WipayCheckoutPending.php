@@ -73,7 +73,7 @@ class WipayCheckoutPending
         $raw = is_array($json) ? $json : [];
 
         if ($response->failed()) {
-            // log a redacted warning and return a null URL response so callers can handle failures without exception.
+            // log a redacted warning and throw to allow callers to handle failures explicitly
             $redacted = WipayRedactor::redact($fields);
             Log::warning('Wipay checkout HTTP request failed', [
                 'status' => $response->status(),
@@ -81,11 +81,7 @@ class WipayCheckoutPending
                 'response' => is_array($raw) ? array_slice($raw, 0, 10) : [],
             ]);
 
-            return new WipayCheckoutResponse(
-                action: $this->credentials->requestUrl,
-                fields: $fields,
-                raw: $raw,
-            );
+            throw new \Maxiewright\LaravelWipay\Exceptions\WipayCheckoutFailedException('Wipay checkout HTTP request failed', $response->status(), $raw);
         }
 
         if (! is_string($url) || $url === '') {
