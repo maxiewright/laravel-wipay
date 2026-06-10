@@ -17,6 +17,16 @@ class WipayWebhookController
 {
     public function __invoke(Request $request, LaravelWipay $wipay, WipayDataDecoder $dataDecoder)
     {
+        // log incoming webhook at debug level with redacted payload
+        try {
+            $payload = $request->all();
+            $redacted = WipayRedactor::redact(is_array($payload) ? $payload : []);
+            Log::debug('Received Wipay webhook', ['payload' => $redacted]);
+        } catch (\Throwable $e) {
+            // swallow logging errors
+            Log::debug('Failed to redact webhook payload');
+        }
+
         $owner = $this->merchantOwner($request, $dataDecoder);
         $result = $owner instanceof Model
             ? $wipay->verifyWebhook($request, mode: 'merchant', owner: $owner)
