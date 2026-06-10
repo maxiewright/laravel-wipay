@@ -13,9 +13,6 @@ use Maxiewright\LaravelWipay\Support\WipayPayloadBuilder;
 use Maxiewright\LaravelWipay\Support\WipayRedactor;
 use Maxiewright\LaravelWipay\Exceptions\WipayCheckoutFailedException;
 use Illuminate\Support\Facades\Log;
-use Maxiewright\LaravelWipay\Support\WipayRedactor;
-use Maxiewright\LaravelWipay\Exceptions\WipayCheckoutFailedException;
-use Illuminate\Support\Facades\Log;
 
 class WipayCheckoutPending
 {
