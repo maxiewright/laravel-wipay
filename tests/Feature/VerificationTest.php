@@ -194,23 +194,55 @@ it('uses merchant credentials only when verifying merchant returns', function ()
         ->and($fallbackAttempt->rejectionReason)->toBe('hash_mismatch');
 });
 
-it('uses api keys for webhook verification even when webhook secrets are configured', function (): void {
+it('platform webhook uses platform webhook_secret when set', function (): void {
     $transactionId = 'SB-12-1-WEB-001-20260609120000';
 
+    // platform webhook_secret is set in beforeEach to 'platform-webhook'
     $result = Wipay::verifyWebhook([
         'status' => 'success',
         'transaction_id' => $transactionId,
         'order_id' => 'WEB-001',
         'total' => '49.00',
         'currency' => 'TTD',
-        'hash' => md5($transactionId.'49.00'.'platform-key'),
+        'hash' => md5($transactionId.'49.00'.'platform-webhook'),
     ]);
 
     expect($result->ok())->toBeTrue()
         ->and($result->hashVerified)->toBeTrue();
 });
 
-it('uses merchant api keys for merchant webhook verification', function (): void {
+it('platform webhook falls back to api_key only if allow_webhook_api_key_fallback=true', function (): void {
+    $transactionId = 'SB-12-1-WEB-002-20260609120000';
+
+    // remove webhook_secret
+    config()->set('wipay.platform.webhook_secret', null);
+
+    // fallback allowed
+    config()->set('wipay.hash.allow_webhook_api_key_fallback', true);
+    $result = Wipay::verifyWebhook([
+        'status' => 'success',
+        'transaction_id' => $transactionId,
+        'order_id' => 'WEB-002',
+        'total' => '49.00',
+        'currency' => 'TTD',
+        'hash' => md5($transactionId.'49.00'.'platform-key'),
+    ]);
+    expect($result->ok())->toBeTrue()->and($result->hashVerified)->toBeTrue();
+
+    // fallback disabled
+    config()->set('wipay.hash.allow_webhook_api_key_fallback', false);
+    $result2 = Wipay::verifyWebhook([
+        'status' => 'success',
+        'transaction_id' => $transactionId,
+        'order_id' => 'WEB-002',
+        'total' => '49.00',
+        'currency' => 'TTD',
+        'hash' => md5($transactionId.'49.00'.'platform-key'),
+    ]);
+    expect($result2->rejected())->toBeTrue()->and($result2->rejectionReason)->toBe('missing_secret');
+});
+
+it('merchant webhook uses merchant webhook_secret when set', function (): void {
     $owner = verificationOwner();
 
     app(WipayMerchantCredentialRepository::class)->for($owner)->upsert([
@@ -231,11 +263,51 @@ it('uses merchant api keys for merchant webhook verification', function (): void
         'order_id' => 'MER-WEB',
         'total' => '25.00',
         'currency' => 'TTD',
-        'hash' => md5($transactionId.'25.00'.'merchant-key'),
+        'hash' => md5($transactionId.'25.00'.'merchant-webhook'),
     ], mode: 'merchant', owner: $owner);
 
     expect($result->ok())->toBeTrue()
         ->and($result->credentialMode)->toBe(WipayCredentialMode::Merchant);
+});
+
+it('merchant webhook falls back to api_key based on config flag', function (): void {
+    $owner = verificationOwner();
+
+    app(WipayMerchantCredentialRepository::class)->for($owner)->upsert([
+        'environment' => 'sandbox',
+        'country_code' => 'TT',
+        'currency' => 'TTD',
+        'account_number' => '9999999999',
+        'api_key' => 'merchant-key',
+        'webhook_secret' => null,
+        'enabled' => true,
+    ]);
+
+    $transactionId = 'SB-12-1-MER-WEB-002-20260609120000';
+
+    config()->set('wipay.hash.allow_webhook_api_key_fallback', true);
+    $result = Wipay::verifyWebhook([
+        'status' => 'success',
+        'transaction_id' => $transactionId,
+        'order_id' => 'MER-WEB-002',
+        'total' => '25.00',
+        'currency' => 'TTD',
+        'hash' => md5($transactionId.'25.00'.'merchant-key'),
+    ], mode: 'merchant', owner: $owner);
+
+    expect($result->ok())->toBeTrue();
+
+    config()->set('wipay.hash.allow_webhook_api_key_fallback', false);
+    $result2 = Wipay::verifyWebhook([
+        'status' => 'success',
+        'transaction_id' => $transactionId,
+        'order_id' => 'MER-WEB-002',
+        'total' => '25.00',
+        'currency' => 'TTD',
+        'hash' => md5($transactionId.'25.00'.'merchant-key'),
+    ], mode: 'merchant', owner: $owner);
+
+    expect($result2->rejected())->toBeTrue()->and($result2->rejectionReason)->toBe('missing_secret');
 });
 
 it('decodes wrapped custom data and redacts secrets recursively', function (): void {
