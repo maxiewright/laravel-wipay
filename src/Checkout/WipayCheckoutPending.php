@@ -3,16 +3,16 @@
 namespace Maxiewright\LaravelWipay\Checkout;
 
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use JsonException;
 use Maxiewright\LaravelWipay\Data\WipayCheckout;
 use Maxiewright\LaravelWipay\Data\WipayCheckoutResponse;
 use Maxiewright\LaravelWipay\Data\WipayCredentials;
+use Maxiewright\LaravelWipay\Exceptions\WipayCheckoutFailedException;
 use Maxiewright\LaravelWipay\LaravelWipay;
 use Maxiewright\LaravelWipay\Support\FakeWipay;
 use Maxiewright\LaravelWipay\Support\WipayPayloadBuilder;
 use Maxiewright\LaravelWipay\Support\WipayRedactor;
-use Maxiewright\LaravelWipay\Exceptions\WipayCheckoutFailedException;
-use Illuminate\Support\Facades\Log;
 
 class WipayCheckoutPending
 {

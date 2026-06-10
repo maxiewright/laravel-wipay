@@ -4,14 +4,18 @@ namespace Maxiewright\LaravelWipay\Http\Controllers;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
+use Maxiewright\LaravelWipay\Events\WipayWebhookDuplicate;
 use Maxiewright\LaravelWipay\Events\WipayWebhookRejected;
 use Maxiewright\LaravelWipay\Events\WipayWebhookVerified;
 use Maxiewright\LaravelWipay\LaravelWipay;
 use Maxiewright\LaravelWipay\Models\WipayMerchantCredential;
+use Maxiewright\LaravelWipay\Models\WipayWebhookEvent;
+use Maxiewright\LaravelWipay\Support\MetricCollector;
 use Maxiewright\LaravelWipay\Support\WipayDataDecoder;
 use Maxiewright\LaravelWipay\Support\WipayRedactor;
-use Maxiewright\LaravelWipay\Support\MetricCollector;
-use Illuminate\Support\Facades\Log;
 
 class WipayWebhookController
 {
@@ -26,19 +30,19 @@ class WipayWebhookController
             MetricCollector::increment('wipay.webhook.verified');
 
             // If migrations not published / table missing, fall back to original behaviour.
-            if (! \Illuminate\Support\Facades\Schema::hasTable('wipay_webhook_events')) {
+            if (! Schema::hasTable('wipay_webhook_events')) {
                 // fallback idempotency using cache when migrations not published
                 $cacheKey = 'wipay.webhook.processed:'.($result->credentialMode->value ?? 'unknown').':'.($owner instanceof Model ? $owner->getMorphClass() : 'none').':'.($owner instanceof Model ? $owner->getKey() : 'none').':'.($result->transactionId ?? 'none');
 
-                if (\Illuminate\Support\Facades\Cache::has($cacheKey)) {
-                    event(new \Maxiewright\LaravelWipay\Events\WipayWebhookDuplicate($result));
+                if (Cache::has($cacheKey)) {
+                    event(new WipayWebhookDuplicate($result));
                     Log::info('Duplicate wipay webhook (cache)', ['transaction_id' => $result->transactionId]);
 
                     return response('', 200);
                 }
 
                 // mark as processed for a short window
-                \Illuminate\Support\Facades\Cache::put($cacheKey, true, now()->addMinutes(10));
+                Cache::put($cacheKey, true, now()->addMinutes(10));
 
                 event(new WipayWebhookVerified($result));
 
@@ -46,7 +50,7 @@ class WipayWebhookController
             }
 
             // Idempotency / replay protection: check for existing processed event for this owner + transaction
-            $query = \Maxiewright\LaravelWipay\Models\WipayWebhookEvent::query()
+            $query = WipayWebhookEvent::query()
                 ->where('transaction_id', $result->transactionId)
                 ->where('credential_mode', $result->credentialMode->value);
 
@@ -60,14 +64,14 @@ class WipayWebhookController
 
             if ($existing && $existing->processed_at !== null) {
                 // Duplicate/replay detected
-                event(new \Maxiewright\LaravelWipay\Events\WipayWebhookDuplicate($result));
+                event(new WipayWebhookDuplicate($result));
                 Log::info('Duplicate wipay webhook', ['transaction_id' => $result->transactionId]);
 
                 return response('', 200);
             }
 
             // Persist record and mark processed
-            \Maxiewright\LaravelWipay\Models\WipayWebhookEvent::create([
+            WipayWebhookEvent::create([
                 'transaction_id' => $result->transactionId,
                 'order_id' => $result->orderId,
                 'credential_mode' => $result->credentialMode->value,

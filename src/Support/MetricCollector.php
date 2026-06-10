@@ -27,7 +27,7 @@ class MetricCollector
         }
 
         // default lightweight implementation using cache as a counter
-        $key = "wipay.metric." . $name;
+        $key = 'wipay.metric.'.$name;
 
         // ensure key exists
         if (! Cache::has($key)) {
