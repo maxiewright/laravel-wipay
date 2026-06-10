@@ -164,6 +164,12 @@ Event::listen(WipayWebhookVerified::class, function (WipayWebhookVerified $event
 });
 ```
 
+When verifying webhooks the package will prefer a dedicated webhook secret when available rather than the API key. Behavior:
+
+- Platform mode: uses `config('wipay.platform.webhook_secret')` if set (non-empty).
+- Merchant mode: uses the merchant credential `webhook_secret` when present.
+- If a webhook secret is not available, fallback to the API key is controlled by `config('wipay.hash.allow_webhook_api_key_fallback')` (default `false`). When that flag is `true` verification will fall back to the API key; when `false` webhook verification will be rejected with the `missing_secret` reason.
+
 Return verification also emits `WipayPaymentVerified` or `WipayPaymentRejected`. Webhook handling emits `WipayWebhookVerified` or `WipayWebhookRejected` and always responds with HTTP 200.
 
 ## Testing

@@ -1,0 +1,30 @@
+<?php
+
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Carbon;
+
+return new class {
+    public function up(): void
+    {
+        Schema::create('wipay_webhook_events', function (Blueprint $table): void {
+            $table->id();
+            $table->string('transaction_id');
+            $table->string('order_id')->nullable();
+            $table->string('credential_mode');
+            $table->string('owner_type')->nullable();
+            $table->unsignedBigInteger('owner_id')->nullable();
+            $table->text('payload')->nullable();
+            $table->text('redacted_payload')->nullable();
+            $table->timestamp('processed_at')->nullable();
+            $table->timestamps();
+
+            $table->unique(['transaction_id', 'credential_mode', 'owner_type', 'owner_id'], 'wipay_webhook_unique_index');
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('wipay_webhook_events');
+    }
+};

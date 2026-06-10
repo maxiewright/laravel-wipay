@@ -158,6 +158,24 @@ class LaravelWipay
     {
         try {
             if ($mode === WipayCredentialMode::Platform) {
+                // For webhooks prefer a dedicated webhook secret when configured.
+                if ($webhook) {
+                    $webhookSecret = is_string(config('wipay.platform.webhook_secret')) ? config('wipay.platform.webhook_secret') : null;
+
+                    if (is_string($webhookSecret) && $webhookSecret !== '') {
+                        return $webhookSecret;
+                    }
+
+                    // If no webhook secret is configured, optionally fall back to the api key.
+                    if (config('wipay.hash.allow_webhook_api_key_fallback', false)) {
+                        $apiKey = config('wipay.platform.api_key');
+
+                        return is_string($apiKey) && $apiKey !== '' ? $apiKey : null;
+                    }
+
+                    return null;
+                }
+
                 $secret = config('wipay.platform.api_key');
 
                 return is_string($secret) && $secret !== '' ? $secret : null;
@@ -165,6 +183,19 @@ class LaravelWipay
 
             $credentials = $this->merchantResolver->resolve(owner: $owner);
         } catch (WipayUnavailableException) {
+            return null;
+        }
+
+        // For merchant credentials prefer the merchant webhook_secret when verifying webhooks.
+        if ($webhook) {
+            if (is_string($credentials->webhookSecret) && $credentials->webhookSecret !== '') {
+                return $credentials->webhookSecret;
+            }
+
+            if (config('wipay.hash.allow_webhook_api_key_fallback', false)) {
+                return $credentials->apiKey;
+            }
+
             return null;
         }
 

@@ -10,6 +10,9 @@ use Maxiewright\LaravelWipay\Data\WipayCredentials;
 use Maxiewright\LaravelWipay\LaravelWipay;
 use Maxiewright\LaravelWipay\Support\FakeWipay;
 use Maxiewright\LaravelWipay\Support\WipayPayloadBuilder;
+use Maxiewright\LaravelWipay\Support\WipayRedactor;
+use Maxiewright\LaravelWipay\Exceptions\WipayCheckoutFailedException;
+use Illuminate\Support\Facades\Log;
 
 class WipayCheckoutPending
 {
@@ -69,7 +72,23 @@ class WipayCheckoutPending
         $url = $response->json('url');
         $raw = is_array($json) ? $json : [];
 
-        if ($response->failed() || ! is_string($url) || $url === '') {
+        if ($response->failed()) {
+            // log a redacted warning and throw to allow callers to handle failures explicitly
+            $redacted = WipayRedactor::redact($fields);
+            Log::warning('Wipay checkout HTTP request failed', [
+                'status' => $response->status(),
+                'request' => $redacted,
+                'response' => is_array($raw) ? array_slice($raw, 0, 10) : [],
+            ]);
+
+            throw new WipayCheckoutFailedException(
+                message: 'Wipay checkout HTTP request failed',
+                status: $response->status(),
+                body: $raw
+            );
+        }
+
+        if (! is_string($url) || $url === '') {
             return new WipayCheckoutResponse(
                 action: $this->credentials->requestUrl,
                 fields: $fields,
