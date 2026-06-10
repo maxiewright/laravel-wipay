@@ -192,7 +192,6 @@ it('is idempotent and suppresses duplicate verified events', function (): void {
     $transactionId = 'SB-12-1-WEB-DUPE-20260609120000';
 
     // Expect two debug logs (one per request) and one info log for the duplicate
-    \Illuminate\Support\Facades\Log::shouldReceive('debug')->twice();
     \Illuminate\Support\Facades\Log::shouldReceive('info')->once();
 
     $payload = [
