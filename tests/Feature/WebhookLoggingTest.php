@@ -3,13 +3,14 @@
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Maxiewright\LaravelWipay\Data\WipayResult;
-use Maxiewright\LaravelWipay\Enums\WipayResultStatus;
 use Maxiewright\LaravelWipay\Enums\WipayCredentialMode;
+use Maxiewright\LaravelWipay\Enums\WipayResultStatus;
 use Maxiewright\LaravelWipay\Http\Controllers\WipayWebhookController;
+use Maxiewright\LaravelWipay\LaravelWipay;
 use Maxiewright\LaravelWipay\Support\WipayDataDecoder;
 
 it('logs incoming webhook payload at debug and warnings on rejection', function (): void {
-    $controller = new WipayWebhookController();
+    $controller = new WipayWebhookController;
 
     $request = Request::create('/wipay/webhook', 'POST', [
         'status' => 'success',
@@ -18,7 +19,7 @@ it('logs incoming webhook payload at debug and warnings on rejection', function 
         'hash' => md5('LOG-001'.'10.00'.'secret'),
     ]);
 
-    $mockWipay = Mockery::mock(\Maxiewright\LaravelWipay\LaravelWipay::class);
+    $mockWipay = Mockery::mock(LaravelWipay::class);
     $result = new WipayResult(
         verified: true,
         status: WipayResultStatus::Success,
@@ -32,5 +33,5 @@ it('logs incoming webhook payload at debug and warnings on rejection', function 
 
     Log::shouldReceive('debug')->once();
 
-    $controller($request, $mockWipay, new WipayDataDecoder());
+    $controller($request, $mockWipay, new WipayDataDecoder);
 });

@@ -27,7 +27,7 @@ class MetricCollector
         }
 
         // default lightweight implementation using cache as a counter
-        $key = "wipay.metric." . $name;
+        $key = 'wipay.metric.'.$name;
 
         // use array cache store by default to avoid requiring additional setup
         $store = config('wipay.metrics.cache_store', 'array');
