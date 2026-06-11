@@ -13,8 +13,6 @@ use Maxiewright\LaravelWipay\LaravelWipay;
 use Maxiewright\LaravelWipay\Support\FakeWipay;
 use Maxiewright\LaravelWipay\Support\WipayPayloadBuilder;
 use Maxiewright\LaravelWipay\Support\WipayRedactor;
-use Maxiewright\LaravelWipay\Exceptions\WipayCheckoutFailedException;
-use Illuminate\Support\Facades\Log;
 
 class WipayCheckoutPending
 {
@@ -80,10 +78,10 @@ class WipayCheckoutPending
             Log::warning('Wipay checkout HTTP request failed', [
                 'status' => $response->status(),
                 'request' => $redacted,
-                'response' => is_array($raw) ? array_slice($raw, 0, 10) : [],
+                'response' => array_slice($raw, 0, 10),
             ]);
 
-            throw new \Maxiewright\LaravelWipay\Exceptions\WipayCheckoutFailedException('Wipay checkout HTTP request failed', $response->status(), $raw);
+            throw new WipayCheckoutFailedException('Wipay checkout HTTP request failed', $response->status(), $raw);
         }
 
         if (! is_string($url) || $url === '') {
