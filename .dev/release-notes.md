@@ -3,7 +3,7 @@
 ## Release status
 
 - **Target branch:** `main`
-- **Pull request:** Pending creation; this note will link to the PR before release.
+- **Pull request:** [#2 — Harden WiPay webhook deliveries for production](https://github.com/maxiewright/laravel-wipay/pull/2) (draft, targeting `main`).
 - **Tag:** `v1.1.0` will be created after the PR is merged.
 
 ## Highlights

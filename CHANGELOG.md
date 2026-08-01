@@ -4,7 +4,7 @@ All notable changes to `laravel-wipay` will be documented in this file.
 
 ## Unreleased (v1.1.0)
 
-This release will be tagged as `v1.1.0` after its pull request is merged. Release details are maintained in [`.dev/release-notes.md`](.dev/release-notes.md).
+This release will be tagged as `v1.1.0` after [pull request #2](https://github.com/maxiewright/laravel-wipay/pull/2) is merged. Release details are maintained in [`.dev/release-notes.md`](.dev/release-notes.md).
 
 ### Security
 
