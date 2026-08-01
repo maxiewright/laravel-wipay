@@ -65,6 +65,7 @@ class WipayCheckoutPending
         $response = Http::asForm()
             ->acceptJson()
             ->withoutRedirecting()
+            ->connectTimeout((int) config('wipay.connect_timeout', 5))
             ->timeout((int) config('wipay.timeout', 15))
             ->post($this->credentials->requestUrl, $fields);
 
