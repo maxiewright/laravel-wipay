@@ -26,7 +26,27 @@ class WipayMerchantCredential extends Model
 
     protected $primaryKey = 'id';
 
-    protected $guarded = [];
+    protected $fillable = [
+        'environment',
+        'country_code',
+        'currency',
+        'account_number',
+        'api_key',
+        'webhook_secret',
+        'payment_link_url',
+        'scan_to_pay_url',
+        'fee_structure',
+        'origin',
+        'enabled',
+        'last_verified_at',
+    ];
+
+    protected $hidden = [
+        'api_key',
+        'webhook_secret',
+        'payment_link_url',
+        'scan_to_pay_url',
+    ];
 
     protected $casts = [
         'api_key' => 'encrypted',

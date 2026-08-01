@@ -324,11 +324,166 @@ it('decodes wrapped custom data and redacts secrets recursively', function (): v
     expect($result->data)->toBe(['order_id' => 10, 'order_number' => 'DATA-001'])
         ->and(WipayRedactor::redact([
             'hash' => 'x',
+            'data' => ['untrusted' => 'must-not-be-stored'],
             'nested' => [
                 'api_key' => 'y',
                 'token' => 'token-value',
+                'data' => ['untrusted' => 'must-not-be-stored'],
                 'kept' => 'z',
             ],
             'payment_link_url' => 'https://example.test/pay',
         ]))->toBe(['nested' => ['kept' => 'z']]);
+});
+
+it('removes credentials cardholder data and customer data from nested diagnostics', function (): void {
+    $redacted = WipayRedactor::redact([
+        'delivery_id' => '5a54c54f-5036-4cdc-9e77-2f6f6ab1b643',
+        'event' => 'payment.completed',
+        'occurred_at' => '2026-07-31T12:00:00Z',
+        'transaction_id' => 'TX-001',
+        'order_id' => 'ORDER-001',
+        'status' => 'success',
+        'total' => '42.00',
+        'currency' => 'TTD',
+        'apiKey' => 'merchant-key',
+        'webhookSecret' => 'webhook-secret',
+        'hash' => 'verification-hash',
+        'signature' => 'signature',
+        'authorization' => 'Bearer credential',
+        'card' => '4111111111111111',
+        'pan' => '4111111111111111',
+        'card_number' => '4111111111111111',
+        'primary_account_number' => '4111111111111111',
+        'cvc' => '123',
+        'cvv' => '123',
+        'expiration_date' => '12/30',
+        'customer' => [
+            'name' => 'Jane Customer',
+            'email' => 'jane@example.test',
+            'phone' => '+1-868-555-0100',
+            'address' => '1 Secret Street',
+        ],
+        'customer_name' => 'Jane Customer',
+        'customer_email' => 'jane@example.test',
+        'customer_phone' => '+1-868-555-0100',
+        'customer_address' => '1 Secret Street',
+        'data' => ['pass_through' => 'must-not-be-stored'],
+        'nested' => [
+            'api_secret' => 'nested-secret',
+            'cardNumber' => '4111111111111111',
+            'email' => 'nested@example.test',
+            'data' => ['pass_through' => 'must-not-be-stored'],
+            'kept' => 'safe-diagnostic',
+        ],
+    ]);
+
+    expect($redacted)->toBe([
+        'delivery_id' => '5a54c54f-5036-4cdc-9e77-2f6f6ab1b643',
+        'event' => 'payment.completed',
+        'occurred_at' => '2026-07-31T12:00:00Z',
+        'transaction_id' => 'TX-001',
+        'order_id' => 'ORDER-001',
+        'status' => 'success',
+        'total' => '42.00',
+        'currency' => 'TTD',
+        'nested' => ['kept' => 'safe-diagnostic'],
+    ]);
+});
+
+it('removes auth variants from nested diagnostics', function (): void {
+    $redacted = WipayRedactor::redact([
+        'status' => 'success',
+        'nested' => [
+            'auth' => 'basic credential',
+            'authentication' => 'session credential',
+            'auth_token' => 'token credential',
+            'kept' => 'safe-diagnostic',
+        ],
+    ]);
+
+    expect($redacted)->toBe([
+        'status' => 'success',
+        'nested' => ['kept' => 'safe-diagnostic'],
+    ]);
+});
+
+it('retains author fields while redacting auth variants', function (): void {
+    $redacted = WipayRedactor::redact([
+        'author' => 'WiPay integration',
+        'nested' => [
+            'author' => 'WiPay integration',
+            'auth' => 'basic credential',
+            'authentication' => 'session credential',
+            'auth_header' => 'Bearer credential',
+            'authToken' => 'token credential',
+        ],
+    ]);
+
+    expect($redacted)->toBe([
+        'author' => 'WiPay integration',
+        'nested' => ['author' => 'WiPay integration'],
+    ]);
+});
+
+it('removes direct contact and billing or shipping address components', function (): void {
+    $redacted = WipayRedactor::redact([
+        'transaction_id' => 'TX-001',
+        'status' => 'success',
+        'contact' => 'Jane Customer',
+        'street' => '1 Secret Street',
+        'billing_city' => 'Port of Spain',
+        'billing_country' => 'TT',
+        'postal_code' => '100101',
+        'post_code' => '100101',
+        'shipping_postcode' => '100102',
+        'shipping_address_line_1' => '2 Secret Street',
+        'shipping_phone' => '+1-868-555-0100',
+        'town' => 'Port of Spain',
+        'kept' => 'safe-diagnostic',
+    ]);
+
+    expect($redacted)->toBe([
+        'transaction_id' => 'TX-001',
+        'status' => 'success',
+        'kept' => 'safe-diagnostic',
+    ]);
+});
+
+it('removes normalized PCI and customer identity aliases from nested diagnostics', function (): void {
+    $redacted = WipayRedactor::redact([
+        'status' => 'success',
+        'nested' => [
+            'cvc_code' => '123',
+            'CVV2' => '123',
+            'cid' => '1234',
+            'csc' => '123',
+            'cvd' => '123',
+            'cvn' => '123',
+            'pin_code' => '1234',
+            'expiry_month' => '12',
+            'expirationYear' => '2030',
+            'expDate' => '12/30',
+            'valid_thru' => '12/30',
+            'valid_until' => '12/30',
+            'date_of_birth' => '1990-01-01',
+            'DOB' => '1990-01-01',
+            'birthdate' => '1990-01-01',
+            'surname' => 'Customer',
+            'forename' => 'Jane',
+            'identity_number' => 'ID-123',
+            'national_id' => 'NAT-123',
+            'passport_number' => 'P-123',
+            'driver_license_number' => 'DL-123',
+            'government_id' => 'GOV-123',
+            'ssn' => '123-45-6789',
+            'tax_id' => 'TAX-123',
+            'recipient' => 'Jane Customer',
+            'kept' => 'safe-diagnostic',
+        ],
+    ]);
+
+    expect($redacted)->toBe([
+        'status' => 'success',
+        'nested' => ['kept' => 'safe-diagnostic'],
+    ]);
 });

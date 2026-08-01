@@ -15,11 +15,22 @@ class WipayWebhookEvent extends Model
 
     protected $primaryKey = 'id';
 
-    protected $guarded = [];
+    protected $fillable = [
+        'delivery_id',
+        'event_name',
+        'occurred_at',
+        'transaction_id',
+        'order_id',
+        'credential_mode',
+        'owner_type',
+        'owner_id',
+        'redacted_payload',
+        'processed_at',
+    ];
 
     protected $casts = [
-        'payload' => 'array',
         'redacted_payload' => 'array',
+        'occurred_at' => 'datetime',
         'processed_at' => 'datetime',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
