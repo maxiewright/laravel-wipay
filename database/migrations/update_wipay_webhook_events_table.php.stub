@@ -1,0 +1,98 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        if (! Schema::hasTable('wipay_webhook_events')) {
+            return;
+        }
+
+        if (Schema::hasIndex('wipay_webhook_events', 'wipay_webhook_unique_index')) {
+            Schema::table('wipay_webhook_events', function (Blueprint $table): void {
+                $table->dropUnique('wipay_webhook_unique_index');
+            });
+        }
+
+        $hasDeliveryId = Schema::hasColumn('wipay_webhook_events', 'delivery_id');
+        $hasEventName = Schema::hasColumn('wipay_webhook_events', 'event_name');
+        $hasOccurredAt = Schema::hasColumn('wipay_webhook_events', 'occurred_at');
+        $hasTransactionId = Schema::hasColumn('wipay_webhook_events', 'transaction_id');
+        $hasOrderId = Schema::hasColumn('wipay_webhook_events', 'order_id');
+        $hasCreatedAt = Schema::hasColumn('wipay_webhook_events', 'created_at');
+        $hasPayload = Schema::hasColumn('wipay_webhook_events', 'payload');
+
+        Schema::table('wipay_webhook_events', function (Blueprint $table) use ($hasDeliveryId, $hasEventName, $hasOccurredAt, $hasOrderId, $hasTransactionId): void {
+            if (! $hasDeliveryId) {
+                $table->uuid('delivery_id')->nullable();
+            }
+
+            if (! $hasEventName) {
+                $table->string('event_name')->nullable();
+            }
+
+            if (! $hasOccurredAt) {
+                $table->timestamp('occurred_at')->nullable();
+            }
+
+            if (! $hasTransactionId) {
+                $table->string('transaction_id')->nullable();
+            } else {
+                $table->string('transaction_id')->nullable()->change();
+            }
+
+            if (! $hasOrderId) {
+                $table->string('order_id')->nullable();
+            }
+        });
+
+        DB::table('wipay_webhook_events')
+            ->orderBy('id')
+            ->eachById(function (object $event) use ($hasCreatedAt): void {
+                $attributes = [];
+
+                if ($event->delivery_id === null) {
+                    $attributes['delivery_id'] = (string) Str::uuid();
+                }
+
+                if ($event->event_name === null) {
+                    $attributes['event_name'] = 'legacy.unknown';
+                }
+
+                if ($event->occurred_at === null) {
+                    $attributes['occurred_at'] = $hasCreatedAt && $event->created_at !== null
+                        ? $event->created_at
+                        : now();
+                }
+
+                if ($attributes !== []) {
+                    DB::table('wipay_webhook_events')
+                        ->where('id', $event->id)
+                        ->update($attributes);
+                }
+            });
+
+        if ($hasPayload) {
+            Schema::table('wipay_webhook_events', function (Blueprint $table): void {
+                $table->dropColumn('payload');
+            });
+        }
+
+        if (! Schema::hasIndex('wipay_webhook_events', 'wipay_webhook_delivery_id_unique', 'unique')) {
+            Schema::table('wipay_webhook_events', function (Blueprint $table): void {
+                $table->unique('delivery_id', 'wipay_webhook_delivery_id_unique');
+            });
+        }
+    }
+
+    public function down(): void
+    {
+        // This upgrade intentionally avoids destructive schema changes.
+    }
+};

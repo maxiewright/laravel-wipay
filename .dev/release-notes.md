@@ -1,78 +1,32 @@
-# Laravel WiPay — v1.0.0 (Initial Release)
+# Laravel WiPay v1.1.0 — Secure webhook deliveries
 
-We’re excited to announce the first official release of Laravel WiPay — a secure, tested, and Laravel-first integration for WiPay Caribbean hosted checkout, return verification, and webhook handling.
+## Release status
 
-Overview
---------
-Laravel WiPay provides a simple, secure API for integrating WiPay hosted payments into your Laravel applications and packages. This initial release focuses on correctness, security, and production-readiness for merchants and platforms across the Caribbean.
+- **Target branch:** `main`
+- **Pull request:** [#2 — Harden WiPay webhook deliveries for production](https://github.com/maxiewright/laravel-wipay/pull/2) (draft, targeting `main`).
+- **Tag:** `v1.1.0` will be created after the PR is merged.
 
-Key features
-------------
-- Secure verification: webhook verification now prefers webhook_secret (platform & merchant) with a configurable fallback.
-- Webhook idempotency: persistent recording of webhook events (wipay_webhook_events migration) and detection of duplicate/replayed webhooks.
-- Robust checkout handling: hosted checkout errors surface as WipayCheckoutFailedException and are logged (redacted) for auditing.
-- Observability hooks: pluggable MetricCollector increments basic metrics (wipay.webhook.verified, wipay.webhook.rejected).
-- Encrypted merchant credentials: merchant API keys and webhook secrets use Laravels encrypted cast.
-- Full test coverage: comprehensive unit and feature tests included and passing.
+## Highlights
 
-Why use this package
---------------------
-- Designed for Laravel 11/12/13 compatibility with modern PHP.
-- Focused on real-world requirements: multi-merchant support, secure credential storage, and webhook safety.
-- Lightweight and composable — suitable for apps and other packages.
+This release hardens the package's WiPay webhook integration for production use with Laravel 11–13 and PHP 8.4.
 
-Installing
-----------
-Install via Composer:
+- Verifies WiPay v1 webhooks using HMAC-SHA-256 over the exact raw JSON request body, required webhook headers, constant-time comparison, timestamp tolerance, and UUID delivery identifiers.
+- Keeps legacy MD5 verification exclusively for browser `response_url` returns through `Wipay::verifyReturn()`; it is no longer accepted for webhook authentication.
+- Persists minimal, redacted webhook-delivery metadata for database-backed idempotency. Duplicate deliveries return successfully without redispatching application events.
+- Dispatches generic verified-delivery events only after the surrounding database transaction commits, while retaining compatibility lifecycle events.
+- Adds safe merchant-owner candidate routing, encrypted credential handling, and defensive configuration for secret encryption.
+- Adds separate checkout connect and total timeouts and removes automatic POST retries to avoid duplicate payment attempts.
 
-composer require maxiewright/laravel-wipay
+## Upgrade notes
 
-Publish config and migrations:
+Publish and run the current package migrations, configure the WiPay webhook endpoint secret, and allow the documented webhook headers through any proxy or firewall. Review [UPGRADE.md](../UPGRADE.md) before deploying.
 
-php artisan vendor:publish --tag="wipay-config"
-php artisan vendor:publish --tag="wipay-migrations"
-php artisan migrate
+## Validation
 
-Configuration
--------------
-Review config/wipay.php. Important new keys:
-- wipay.platform.webhook_secret — (optional) platform webhook secret
-- wipay.hash.allow_webhook_api_key_fallback — (bool) allow falling back to api_key for webhook verification (default: false)
+- `composer test` — 103 passing tests, 372 assertions
+- `composer format -- --dirty`
+- `composer analyse`
 
-Upgrade & Migration notes
--------------------------
-- Publishing and running the included migration enables persistent webhook deduplication. If you cannot run migrations immediately, the package falls back to a short-lived cache-based dedupe window.
+## Support
 
-Security & operational notes
----------------------------
-- Keep your APP_KEY stable; encrypted merchant credentials rely on it.
-- WiPay’s verification uses MD5 as per their protocol. The package verifies MD5 hashes for compatibility but recommends treating endpoints as untrusted and validating amounts, orders, and currency locally.
-- Logs and database records redact sensitive fields (api_key, webhook_secret, payment_link_url, scan_to_pay_url, hash, token, secret).
-
-Developer & maintainer notes
-----------------------------
-- Event: WipayWebhookDuplicate is emitted for replayed webhooks.
-- Exception: WipayCheckoutFailedException is thrown for failed hosted checkout HTTP requests — catch where appropriate.
-- MetricCollector is pluggable — bind your own implementation for Prometheus/StatsD integration.
-
-Changelog (high level)
-----------------------
-- feat: prefer webhook_secret for webhook verification
-- feat: webhook idempotency + WipayWebhookDuplicate event
-- feat: add MetricCollector hooks and redacted logging
-- fix: surface hosted checkout failures via exception
-
-Acknowledgements
-----------------
-Thanks to contributors and early testers. Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
-
-Support
--------
-Report issues: https://github.com/maxiewright/laravel-wipay/issues
-
-Notes
------
-This file is checked into the repository at .dev/release-notes.md as the official release note for v1.0.0. Edit as needed before publishing the GitHub release.
-
-Prepared by: Release orchestration agent
-Timestamp: 2026-06-11T12:15:54-04:00
+Report issues at https://github.com/maxiewright/laravel-wipay/issues.

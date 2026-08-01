@@ -3,6 +3,7 @@
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
@@ -109,6 +110,42 @@ it('creates a hosted checkout URL with the Laravel HTTP client', function (): vo
         && $request->isForm()
         && $request->data()['order_id'] === 'BRZ-001'
         && $request->data()['total'] === '299.00');
+});
+
+it('applies configured connect and total timeouts to the hosted checkout request', function (): void {
+    $options = [];
+
+    Http::fake(function ($request, array $requestOptions) use (&$options) {
+        $options = $requestOptions;
+
+        return Http::response([
+            'url' => 'https://tt.wipayfinancial.com/hosted-page/timeouts',
+        ]);
+    });
+
+    config()->set('wipay.connect_timeout', 3);
+    config()->set('wipay.timeout', 27);
+
+    Wipay::platformCheckout(
+        new WipayCheckout('TIMEOUT-001', '299.00', 'https://app.test/return')
+    )->create();
+
+    expect($options)->toMatchArray([
+        'connect_timeout' => 3,
+        'timeout' => 27,
+    ]);
+});
+
+it('does not retry a failed hosted checkout connection', function (): void {
+    Http::fake([
+        'https://tt.wipayfinancial.com/plugins/payments/request' => Http::failedConnection(),
+    ]);
+
+    expect(fn () => Wipay::platformCheckout(
+        new WipayCheckout('CONNECTION-001', '299.00', 'https://app.test/return')
+    )->create())->toThrow(ConnectionException::class);
+
+    Http::assertSentCount(1);
 });
 
 it('throws and logs when hosted checkout HTTP request fails', function (): void {

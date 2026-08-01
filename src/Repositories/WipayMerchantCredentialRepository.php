@@ -4,6 +4,8 @@ namespace Maxiewright\LaravelWipay\Repositories;
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Arr;
 use LogicException;
 use Maxiewright\LaravelWipay\Models\WipayMerchantCredential;
 
@@ -51,18 +53,39 @@ class WipayMerchantCredentialRepository
         $environment = $this->environment($attributes['environment'] ?? null);
         $countryCode = $this->countryCode($attributes['country_code'] ?? null);
 
-        WipayMerchantCredential::query()->updateOrCreate([
+        $trustedOwnerAttributes = [
             'owner_type' => $this->owner->getMorphClass(),
             'owner_id' => $this->owner->getKey(),
             'environment' => $environment,
             'country_code' => $countryCode,
-        ], [
-            ...$attributes,
-            'country_code' => $countryCode,
-            'currency' => strtoupper((string) ($attributes['currency'] ?? config('wipay.currency', 'TTD'))),
-        ]);
+        ];
 
-        return $this->queryFor($this->owner, $environment, $countryCode)->firstOrFail();
+        $businessAttributes = [
+            ...Arr::except($attributes, ['owner_type', 'owner_id', 'environment', 'country_code']),
+            'currency' => strtoupper((string) ($attributes['currency'] ?? config('wipay.currency', 'TTD'))),
+        ];
+
+        $credential = $this->queryFor($this->owner, $environment, $countryCode)->first();
+
+        if (! $credential instanceof WipayMerchantCredential) {
+            $credential = new WipayMerchantCredential;
+            $credential->forceFill($trustedOwnerAttributes)->fill($businessAttributes);
+
+            try {
+                $credential->save();
+
+                return $credential->refresh();
+            } catch (UniqueConstraintViolationException) {
+                $credential = $this->queryFor($this->owner, $environment, $countryCode)
+                    ->useWritePdo()
+                    ->firstOrFail();
+            }
+        }
+
+        $credential->forceFill($trustedOwnerAttributes)->fill($businessAttributes);
+        $credential->save();
+
+        return $credential->refresh();
     }
 
     public function enable(): WipayMerchantCredential

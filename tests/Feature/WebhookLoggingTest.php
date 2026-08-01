@@ -1,37 +1,61 @@
 <?php
 
-use Illuminate\Http\Request;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
-use Maxiewright\LaravelWipay\Data\WipayResult;
-use Maxiewright\LaravelWipay\Enums\WipayCredentialMode;
-use Maxiewright\LaravelWipay\Enums\WipayResultStatus;
-use Maxiewright\LaravelWipay\Http\Controllers\WipayWebhookController;
-use Maxiewright\LaravelWipay\LaravelWipay;
-use Maxiewright\LaravelWipay\Support\WipayDataDecoder;
+use Illuminate\Support\Facades\Route;
+use Maxiewright\LaravelWipay\Events\WipayWebhookRejected;
 
-it('logs incoming webhook payload at debug and warnings on rejection', function (): void {
-    $controller = new WipayWebhookController;
+uses(RefreshDatabase::class);
 
-    $request = Request::create('/wipay/webhook', 'POST', [
-        'status' => 'success',
-        'transaction_id' => 'LOG-001',
-        'total' => '10.00',
-        'hash' => md5('LOG-001'.'10.00'.'secret'),
-    ]);
+beforeEach(function (): void {
+    Carbon::setTestNow('2026-07-31T12:00:00Z');
+    config()->set('cache.default', 'array');
+    config()->set('wipay.platform.webhook_secret', 'platform-webhook-secret');
+    config()->set('wipay.webhook.signature_version', 'v1');
+    config()->set('wipay.webhook.timestamp_tolerance', 300);
+});
 
-    $mockWipay = Mockery::mock(LaravelWipay::class);
-    $result = new WipayResult(
-        verified: true,
-        status: WipayResultStatus::Success,
-        transactionId: 'LOG-001',
-        total: '10.00',
-        hashVerified: true,
-        credentialMode: WipayCredentialMode::Platform,
-    );
+afterEach(function (): void {
+    Carbon::setTestNow();
+});
 
-    $mockWipay->shouldReceive('verifyWebhook')->andReturn($result);
+it('logs only a safe rejection reason and never the incoming raw payload', function (): void {
+    Event::fake();
+    Log::spy();
+    config()->set('wipay.webhook.enabled', true);
+    require __DIR__.'/../../routes/web.php';
+    Route::getRoutes()->refreshNameLookups();
 
-    Log::shouldReceive('debug')->once();
+    $raw = json_encode([
+        'id' => '550e8400-e29b-41d4-a716-446655440000',
+        'event' => 'payment.completed',
+        'occurred_at' => '2026-07-31T12:00:00.000000Z',
+        'data' => [
+            'card_number' => '4111111111111111',
+            'customer' => ['email' => 'customer@example.test'],
+            'pass_through' => ['secret' => 'pass-through-secret'],
+        ],
+        'meta' => ['webhook_secret' => 'endpoint-secret'],
+    ], JSON_THROW_ON_ERROR);
+    $headers = [
+        'CONTENT_TYPE' => 'application/json',
+        'HTTP_X_WIPAY_WEBHOOK_ID' => '550e8400-e29b-41d4-a716-446655440000',
+        'HTTP_X_WIPAY_WEBHOOK_EVENT' => 'payment.completed',
+        'HTTP_X_WIPAY_WEBHOOK_SIGNATURE' => 'sha256='.hash_hmac('sha256', $raw, 'wrong-secret'),
+        'HTTP_X_WIPAY_WEBHOOK_TIMESTAMP' => (string) Carbon::now()->getTimestamp(),
+        'HTTP_X_WIPAY_WEBHOOK_VERSION' => 'v1',
+    ];
 
-    $controller($request, $mockWipay, new WipayDataDecoder);
+    $this->call('POST', '/wipay/webhook', [], [], [], $headers, $raw)->assertStatus(400);
+
+    Event::assertDispatched(WipayWebhookRejected::class, fn (WipayWebhookRejected $event): bool => $event->result->rejectionReason === 'signature_mismatch'
+        && $event->result->raw === []);
+    Log::shouldHaveReceived('warning')
+        ->once()
+        ->with('Wipay webhook verification failed', Mockery::on(function (array $context): bool {
+            return $context === ['reason' => 'signature_mismatch'];
+        }));
+    Log::shouldNotHaveReceived('debug');
 });

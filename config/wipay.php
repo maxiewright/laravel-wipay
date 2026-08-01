@@ -10,6 +10,7 @@ return [
     'currency' => Env::get('WIPAY_CURRENCY', 'TTD'),
     'fee_structure' => Env::get('WIPAY_FEE_STRUCTURE', 'merchant_absorb'),
     'origin' => Env::get('WIPAY_ORIGIN', config('app.name', 'Laravel')),
+    'connect_timeout' => (int) Env::get('WIPAY_CONNECT_TIMEOUT', 5),
     'timeout' => (int) Env::get('WIPAY_TIMEOUT', 15),
 
     'platform' => [
@@ -45,10 +46,12 @@ return [
         'enabled' => (bool) Env::get('WIPAY_WEBHOOK_ENABLED', false),
         'path' => Env::get('WIPAY_WEBHOOK_PATH', 'wipay/webhook'),
         'throttle' => Env::get('WIPAY_WEBHOOK_THROTTLE', '60,1'),
+        'signature_version' => Env::get('WIPAY_WEBHOOK_SIGNATURE_VERSION', 'v1'),
+        'timestamp_tolerance' => (int) Env::get('WIPAY_WEBHOOK_TIMESTAMP_TOLERANCE', 300),
+        'allow_api_key_fallback' => (bool) Env::get('WIPAY_WEBHOOK_ALLOW_API_KEY_FALLBACK', false),
     ],
 
     'hash' => [
         'total_candidates' => true,
-        'allow_webhook_api_key_fallback' => false,
     ],
 ];
