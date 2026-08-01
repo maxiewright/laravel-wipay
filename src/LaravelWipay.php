@@ -22,6 +22,7 @@ use Maxiewright\LaravelWipay\Support\WipayHashVerifier;
 use Maxiewright\LaravelWipay\Support\WipayLinks;
 use Maxiewright\LaravelWipay\Support\WipayPayloadBuilder;
 use Maxiewright\LaravelWipay\Support\WipayRedactor;
+use Maxiewright\LaravelWipay\Support\WipayWebhookVerifier;
 
 class LaravelWipay
 {
@@ -32,6 +33,7 @@ class LaravelWipay
         private readonly WipayPayloadBuilder $payloadBuilder,
         private readonly WipayHashVerifier $hashVerifier,
         private readonly WipayDataDecoder $dataDecoder,
+        private readonly WipayWebhookVerifier $webhookVerifier,
     ) {}
 
     public function merchantCredentials(): WipayMerchantCredentialRepository
@@ -102,7 +104,11 @@ class LaravelWipay
      */
     public function verifyWebhook(Request|array $request, array $expected = [], string $mode = 'platform', ?Model $owner = null): WipayResult
     {
-        return $this->verify($request, $expected, $mode, $owner, true);
+        if (! $request instanceof Request) {
+            return $this->webhookRejectedResult('webhook_request_required');
+        }
+
+        return $this->webhookVerifier->verify($request)->result;
     }
 
     /**
@@ -255,6 +261,15 @@ class LaravelWipay
             WipayResultStatus::Error->value => WipayResultStatus::Error,
             default => WipayResultStatus::Unknown,
         };
+    }
+
+    private function webhookRejectedResult(string $reason): WipayResult
+    {
+        return new WipayResult(
+            verified: false,
+            status: WipayResultStatus::Unknown,
+            rejectionReason: $reason,
+        );
     }
 
     protected function withMerchantOwnerMetadata(Model $owner, WipayCheckout $checkout): WipayCheckout

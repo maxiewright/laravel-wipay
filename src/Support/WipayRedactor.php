@@ -45,6 +45,8 @@ class WipayRedactor
         'pan',
         'pin',
         'pin_code',
+        'pass_through',
+        'passthrough',
         'phone',
         'postal',
         'postal_code',
