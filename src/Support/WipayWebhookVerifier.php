@@ -137,10 +137,6 @@ final class WipayWebhookVerifier
             return $this->rejected('stale_occurred_at', $credentialMode);
         }
 
-        if ($occurredAt->getTimestamp() !== $timestamp) {
-            return $this->rejected('timestamp_mismatch', $credentialMode);
-        }
-
         $data = $envelope['data'] ?? null;
         $meta = $envelope['meta'] ?? null;
         if (! is_array($data) || ! is_array($meta)) {
@@ -167,7 +163,7 @@ final class WipayWebhookVerifier
             delivery: $delivery,
             result: new WipayResult(
                 verified: true,
-                status: WipayResultStatus::Success,
+                status: $this->status($data['status'] ?? null),
                 message: $event,
                 transactionId: $transactionId,
                 orderId: $orderId,
@@ -271,6 +267,16 @@ final class WipayWebhookVerifier
         }
 
         return is_string($meta[$key] ?? null) ? $meta[$key] : null;
+    }
+
+    private function status(mixed $status): WipayResultStatus
+    {
+        return match (strtolower((string) $status)) {
+            WipayResultStatus::Success->value => WipayResultStatus::Success,
+            WipayResultStatus::Failed->value => WipayResultStatus::Failed,
+            WipayResultStatus::Error->value => WipayResultStatus::Error,
+            default => WipayResultStatus::Unknown,
+        };
     }
 
     private function occurredAt(mixed $value): ?CarbonImmutable

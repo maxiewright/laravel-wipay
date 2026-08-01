@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Maxiewright\LaravelWipay\Contracts\WipayWebhookOwnerResolver;
+use Maxiewright\LaravelWipay\Enums\WipayResultStatus;
 use Maxiewright\LaravelWipay\Events\WipayWebhookDeliveryVerified;
 use Maxiewright\LaravelWipay\Events\WipayWebhookDuplicate;
 use Maxiewright\LaravelWipay\Events\WipayWebhookRejected;
@@ -58,7 +59,7 @@ function wipayDeliveryRouteEnvelope(array $overrides = []): array
         'data' => [
             'transaction_id' => 'TX-ROUTE-123',
             'order_id' => 'ORDER-ROUTE-123',
-            'status' => 'completed',
+            'status' => 'success',
         ],
         'meta' => [],
         ...$overrides,
@@ -167,6 +168,29 @@ it('durably accepts a platform delivery signed over its exact raw JSON bytes', f
         && $event->result->transactionId === 'TX-ROUTE-SECRET');
     Event::assertNotDispatched(WipayWebhookDuplicate::class);
     Event::assertNotDispatched(WipayWebhookRejected::class);
+});
+
+it('accepts a signed failed payment delivery while marking the compatibility result as failed', function (): void {
+    Event::fake();
+    config()->set('wipay.webhook.enabled', true);
+    loadWipayDeliveryRoutes();
+
+    [$body, $headers] = signedWipayDeliveryRouteRequest([
+        'event' => 'payment.failed',
+        'data' => [
+            'transaction_id' => 'TX-ROUTE-FAILED',
+            'order_id' => 'ORDER-ROUTE-FAILED',
+            'status' => 'failed',
+        ],
+    ]);
+
+    $this->call('POST', '/wipay/webhook', [], [], [], $headers, $body)->assertNoContent();
+
+    expect(WipayWebhookEvent::query()->sole()->event_name)->toBe('payment.failed');
+    Event::assertDispatched(WipayWebhookDeliveryVerified::class, fn (WipayWebhookDeliveryVerified $event): bool => $event->delivery->event === 'payment.failed');
+    Event::assertDispatched(WipayWebhookVerified::class, fn (WipayWebhookVerified $event): bool => $event->result->verified()
+        && $event->result->status === WipayResultStatus::Failed
+        && ! $event->result->ok());
 });
 
 it('accepts only the resolved merchant candidate endpoint secret', function (): void {

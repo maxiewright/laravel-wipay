@@ -42,7 +42,7 @@ function webhookEnvelope(array $overrides = []): array
         'data' => [
             'transaction_id' => 'TX-123',
             'order_id' => 'ORDER-123',
-            'status' => 'completed',
+            'status' => 'success',
         ],
         'meta' => [],
         ...$overrides,
@@ -143,15 +143,15 @@ it('rejects a captured delivery when an attacker refreshes only its unsigned hea
         ->and($verification->reason)->toBe('stale_occurred_at');
 });
 
-it('rejects a signed envelope timestamp that differs from its header timestamp', function (): void {
-    $request = signedWebhookRequest(headers: [
-        'timestamp' => (string) Carbon::now()->addSecond()->getTimestamp(),
+it('accepts a fresh event whose signed occurred-at timestamp differs from its signing timestamp', function (): void {
+    $request = signedWebhookRequest([
+        'occurred_at' => Carbon::now()->subSecond()->toIso8601String(),
     ]);
 
     $verification = app(WipayWebhookVerifier::class)->verify($request);
 
-    expect($verification->rejected)->toBeTrue()
-        ->and($verification->reason)->toBe('timestamp_mismatch');
+    expect($verification->accepted)->toBeTrue()
+        ->and($verification->delivery?->occurredAt->getTimestamp())->toBe(Carbon::now()->subSecond()->getTimestamp());
 });
 
 it('exposes a verified Request through the compatibility result API', function (): void {
